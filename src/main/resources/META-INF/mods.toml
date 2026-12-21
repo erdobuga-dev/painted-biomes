@@ -1,0 +1,25 @@
+modLoader="javafml"
+loaderVersion="[47,)"
+license="MIT"
+
+[[mods]]
+modId="paintedbiomes"
+version="${mod_version}"
+displayName="Painted Biomes"
+description='''
+Boyanmış bir haritadan biyom ve kara/deniz şekli okuyan dünya üreticisi.
+'''
+
+[[dependencies.paintedbiomes]]
+modId="forge"
+mandatory=true
+versionRange="[47,)"
+ordering="NONE"
+side="BOTH"
+
+[[dependencies.paintedbiomes]]
+modId="minecraft"
+mandatory=true
+versionRange="[1.20.1,1.21)"
+ordering="NONE"
+side="BOTH"
