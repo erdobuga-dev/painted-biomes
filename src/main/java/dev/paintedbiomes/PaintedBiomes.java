@@ -43,7 +43,7 @@ public class PaintedBiomes {
         MinecraftServer server = e.getServer();
         PaintedMap.setBiomes(server.registryAccess().registryOrThrow(Registries.BIOME));
         try {
-            LevelStem stem = server.getWorldData().worldGenSettings().dimensions().get(LevelStem.OVERWORLD);
+            LevelStem stem = server.registryAccess().registryOrThrow(Registries.LEVEL_STEM).get(LevelStem.OVERWORLD);
             if (stem == null || !(stem.generator().getBiomeSource() instanceof PaintedBiomeSource)) return;
             Path worldFile = server.getWorldPath(LevelResource.ROOT).resolve("paintedbiomes").resolve("map.json");
             if (!Files.exists(worldFile)) {
