@@ -81,12 +81,12 @@ public final class PaintedMap {
         for (int i = 0; i < n; i++) {
             float sd = land[i] ? (dSea[i] - 0.5f) * s : -(dLand[i] - 0.5f) * s;
             cont[i] = spline(sd) + (land[i] ? LAND_BOOST : 0f);
-            int b = biome[i];
-            float[] p = b >= 0 && b < prof.length ? prof[b] : null;
-            if (p != null && land[i]) {
-                E[i] = p[0]; EA[i] = p[0] * p[1]; RA[i] = p[0] * p[2];
+            int bi = biome[i];
+            float[] pr = bi >= 0 && bi < prof.length ? prof[bi] : null;
+            if (pr != null && land[i]) {
+                E[i] = pr[0]; EA[i] = pr[0] * pr[1]; RA[i] = pr[0] * pr[2];
                 float ramp = Math.max(0f, Math.min(1f, sd / 150f));
-                C[i] = p[3] * ramp; CA[i] = C[i] * p[4];
+                C[i] = pr[3] * ramp; CA[i] = C[i] * pr[4];
             }
         }
         int r = Math.max(1, Math.round(200f / s));
