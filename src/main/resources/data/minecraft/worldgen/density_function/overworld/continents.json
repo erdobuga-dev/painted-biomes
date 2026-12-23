@@ -1,7 +1,8 @@
 {
   "type": "minecraft:flat_cache",
   "argument": {
-    "type": "paintedbiomes:painted_continents",
+    "type": "paintedbiomes:painted_field",
+    "kind": "continents",
     "vanilla": {
       "type": "minecraft:shifted_noise",
       "noise": "minecraft:continentalness",

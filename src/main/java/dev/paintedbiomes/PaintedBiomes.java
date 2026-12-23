@@ -32,7 +32,7 @@ public class PaintedBiomes {
     public PaintedBiomes() {
         IEventBus bus = FMLJavaModLoadingContext.get().getModEventBus();
         BIOME_SOURCES.register("painted", () -> PaintedBiomeSource.CODEC);
-        DF_TYPES.register("painted_continents", () -> PaintedContinents.CODEC.codec());
+        DF_TYPES.register("painted_field", () -> PaintedField.CODEC.codec());
         BIOME_SOURCES.register(bus);
         DF_TYPES.register(bus);
         MinecraftForge.EVENT_BUS.addListener(this::onAboutToStart);

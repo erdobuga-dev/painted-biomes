@@ -22,12 +22,18 @@ public final class PaintedMap {
     public final String[] ids;
     private final short[] biome;
     private final float[] cont;
+    // arazi karakteri alanları (bulanıklaştırılmış): ağırlık/değer çiftleri
+    private final float[] E, EA, RA, C, CA;
 
-    private static final float[] SX = {-1600, -600, -200, 0, 150, 600, 1500};
-    private static final float[] SY = {-1.0f, -0.6f, -0.3f, -0.12f, 0.0f, 0.25f, 0.45f};
+    // kıyıya işaretli mesafe (blok) -> continentalness. Kıyıda hızlı yükselir ki kara suyun altında kalmasın.
+    private static final float[] SX = {-1600, -600, -250, -40, 0, 25, 100, 600, 1500};
+    private static final float[] SY = {-1.0f, -0.6f, -0.4f, -0.27f, -0.2f, -0.02f, 0.1f, 0.3f, 0.5f};
+    private static final float LAND_BOOST = 0.06f;
 
-    private PaintedMap(int w, int h, int scale, String[] ids, short[] biome, float[] cont) {
+    private PaintedMap(int w, int h, int scale, String[] ids, short[] biome, float[] cont,
+                       float[] E, float[] EA, float[] RA, float[] C, float[] CA) {
         this.w = w; this.h = h; this.scale = scale; this.ids = ids; this.biome = biome; this.cont = cont;
+        this.E = E; this.EA = EA; this.RA = RA; this.C = C; this.CA = CA;
     }
 
     public static PaintedMap active() { return active; }
@@ -68,12 +74,44 @@ public final class PaintedMap {
         boolean[] land = new boolean[w * h], sea = new boolean[w * h];
         for (int i = 0; i < w * h; i++) { biome[i] = (short) b[i]; land[i] = l[i] == 1; sea[i] = !land[i]; }
         float[] dSea = Grid.dist(sea, w, h), dLand = Grid.dist(land, w, h);
-        float[] cont = new float[w * h];
-        for (int i = 0; i < w * h; i++) {
+        int n = w * h;
+        float[] cont = new float[n], E = new float[n], EA = new float[n], RA = new float[n], C = new float[n], CA = new float[n];
+        float[][] prof = new float[ids.length][];
+        for (int k = 0; k < ids.length; k++) prof[k] = TerrainProfile.of(ids[k]);
+        for (int i = 0; i < n; i++) {
             float sd = land[i] ? (dSea[i] - 0.5f) * s : -(dLand[i] - 0.5f) * s;
-            cont[i] = spline(sd);
+            cont[i] = spline(sd) + (land[i] ? LAND_BOOST : 0f);
+            int b = biome[i];
+            float[] p = b >= 0 && b < prof.length ? prof[b] : null;
+            if (p != null && land[i]) {
+                E[i] = p[0]; EA[i] = p[0] * p[1]; RA[i] = p[0] * p[2];
+                float ramp = Math.max(0f, Math.min(1f, sd / 150f));
+                C[i] = p[3] * ramp; CA[i] = C[i] * p[4];
+            }
         }
-        return new PaintedMap(w, h, s, ids, biome, cont);
+        int r = Math.max(1, Math.round(200f / s));
+        for (float[] a : new float[][]{E, EA, RA, C, CA}) { blur(a, w, h, r); blur(a, w, h, r); }
+        return new PaintedMap(w, h, s, ids, biome, cont, E, EA, RA, C, CA);
+    }
+
+    /** Kutu bulanıklaştırma (ayrılabilir), kenar değerleri tekrarlanır. */
+    private static void blur(float[] a, int w, int h, int r) {
+        float[] t = new float[a.length];
+        float inv = 1f / (2 * r + 1);
+        for (int y = 0; y < h; y++) {
+            for (int x = 0; x < w; x++) {
+                float sum = 0;
+                for (int k = -r; k <= r; k++) sum += a[y * w + Math.max(0, Math.min(w - 1, x + k))];
+                t[y * w + x] = sum * inv;
+            }
+        }
+        for (int x = 0; x < w; x++) {
+            for (int y = 0; y < h; y++) {
+                float sum = 0;
+                for (int k = -r; k <= r; k++) sum += t[Math.max(0, Math.min(h - 1, y + k)) * w + x];
+                a[y * w + x] = sum * inv;
+            }
+        }
     }
 
     private static float spline(float x) {
@@ -83,26 +121,42 @@ public final class PaintedMap {
         return SY[SY.length - 1];
     }
 
-    private float c(int x, int z) {
-        x = Math.max(0, Math.min(w - 1, x)); z = Math.max(0, Math.min(h - 1, z));
-        return cont[z * w + x];
-    }
-
     public int biomeAt(int bx, int bz) {
         int x = Math.floorDiv(bx + w * scale / 2, scale), z = Math.floorDiv(bz + h * scale / 2, scale);
         if (x < 0 || z < 0 || x >= w || z >= h) return -1;
         return biome[z * w + x];
     }
 
-    public float continentalness(int bx, int bz) {
-        bx += w * scale / 2; bz += h * scale / 2;
+    /** Hücre merkezleri arasında çift doğrusal örnekleme. bx,bz harita yerel blok koordinatı. */
+    private float sample(float[] a, int bx, int bz) {
         float fx = (bx + 0.5f) / scale - 0.5f, fz = (bz + 0.5f) / scale - 0.5f;
         int x0 = (int) Math.floor(fx), z0 = (int) Math.floor(fz);
         float tx = fx - x0, tz = fz - z0;
-        float a = c(x0, z0), b = c(x0 + 1, z0), cc = c(x0, z0 + 1), d = c(x0 + 1, z0 + 1);
-        float top = a + (b - a) * tx, bot = cc + (d - cc) * tx, v = top + (bot - top) * tz;
+        int xa = Math.max(0, Math.min(w - 1, x0)), xb = Math.max(0, Math.min(w - 1, x0 + 1));
+        int za = Math.max(0, Math.min(h - 1, z0)), zb = Math.max(0, Math.min(h - 1, z0 + 1));
+        float p = a[za * w + xa], q = a[za * w + xb], r = a[zb * w + xa], t = a[zb * w + xb];
+        float top = p + (q - p) * tx, bot = r + (t - r) * tx;
+        return top + (bot - top) * tz;
+    }
+
+    public float continentalness(int bx, int bz) {
+        bx += w * scale / 2; bz += h * scale / 2;
+        float wc = Math.min(1f, sample(C, bx, bz));
+        float v = sample(cont, bx, bz) * (1f - wc) + sample(CA, bx, bz);
         float out = Math.max(Math.max(-bx, bx - w * scale), Math.max(-bz, bz - h * scale));
         if (out > 0) { float t = Math.min(1f, out / 256f); v = v + (-1.05f - v) * t; }
         return v;
+    }
+
+    public float erosion(int bx, int bz, float vanilla) {
+        bx += w * scale / 2; bz += h * scale / 2;
+        float we = Math.min(1f, sample(E, bx, bz));
+        return vanilla * (1f - we) + sample(EA, bx, bz);
+    }
+
+    public float ridges(int bx, int bz, float vanilla) {
+        bx += w * scale / 2; bz += h * scale / 2;
+        float we = Math.min(1f, sample(E, bx, bz));
+        return vanilla * (1f - we) + sample(RA, bx, bz);
     }
 }
