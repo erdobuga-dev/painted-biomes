@@ -53,6 +53,7 @@ public class PaintedBiomes {
                     Files.copy(global, worldFile);
                 }
             }
+            TerrainProfile.load(FMLPaths.GAMEDIR.get().resolve("paintedbiomes").resolve("terrain.json"));
             if (Files.exists(worldFile)) PaintedMap.activate(worldFile);
             else LogUtils.getLogger().error("[PaintedBiomes] Harita yok! Önce Painted Biomes boyayıcısında kaydet.");
         } catch (Exception ex) {

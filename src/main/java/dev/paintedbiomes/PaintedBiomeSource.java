@@ -2,6 +2,7 @@ package dev.paintedbiomes;
 
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
+import com.google.common.collect.ImmutableSet;
 import net.minecraft.core.Holder;
 import net.minecraft.core.Registry;
 import net.minecraft.core.registries.Registries;
@@ -14,6 +15,7 @@ import net.minecraft.world.level.biome.Climate;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 import java.util.stream.Stream;
 
 /**
@@ -30,6 +32,8 @@ public class PaintedBiomeSource extends BiomeSource {
     private final BiomeSource underground;
     private volatile List<Holder<Biome>> lut;
     private volatile PaintedMap lutFor;
+    private volatile Set<Holder<Biome>> possible;
+    private volatile PaintedMap possibleFor;
 
     public PaintedBiomeSource(Holder<Biome> fallback, BiomeSource underground) {
         this.fallback = fallback;
@@ -54,6 +58,27 @@ public class PaintedBiomeSource extends BiomeSource {
             lutFor = m;
         }
         return lut;
+    }
+
+    /**
+     * Minecraft, listede olmayan biyomları süslemeden (ağaç, bitki, cevher) atlar. Liste dünya yüklenirken
+     * harita okunmadan hesaplanıp saklanabildiği için burada harita değişince yeniden hesaplıyoruz.
+     */
+    @Override
+    public Set<Holder<Biome>> possibleBiomes() {
+        PaintedMap m = PaintedMap.active();
+        if (m == null) return super.possibleBiomes();
+        Set<Holder<Biome>> p = possible;
+        if (p == null || possibleFor != m) {
+            synchronized (this) {
+                if (possible == null || possibleFor != m) {
+                    possible = collectPossibleBiomes().distinct().collect(ImmutableSet.toImmutableSet());
+                    possibleFor = m;
+                }
+                p = possible;
+            }
+        }
+        return p;
     }
 
     @Override
